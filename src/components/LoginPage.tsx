@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Mail, ArrowRight, ShieldCheck } from 'lucide-react';
-import { resolveUser } from '@/lib/auth';
+import { login } from '@/lib/api';
 import type { AuthUser } from '@/lib/auth';
 import logo from '@/assets/logo.png';
 
@@ -13,7 +13,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
     if (!email.trim()) {
@@ -21,16 +21,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
       return;
     }
     setLoading(true);
-    // Simulate a brief async check for UX
-    setTimeout(() => {
-      const user = resolveUser(email);
-      if (!user) {
-        setError('This email is not authorised to access the system.');
-        setLoading(false);
-        return;
-      }
+    try {
+      const user = await login(email);
       onLogin(user);
-    }, 600);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Unable to sign in.');
+      setLoading(false);
+    }
   }
 
   return (

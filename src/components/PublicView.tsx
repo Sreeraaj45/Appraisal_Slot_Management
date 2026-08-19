@@ -18,7 +18,7 @@ import type { Slot } from '@/lib/types';
 type Phase = 'browse' | 'form' | 'confirmed';
 
 export function PublicView() {
-  const { slots, setSlotStatus } = useSlots();
+  const { slots } = useSlots();
   const { bookings, addBooking } = useBookings();
   const { notify } = useToast();
 
@@ -60,7 +60,7 @@ export function PublicView() {
     setPhase('form');
   }
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!selectedSlot) return;
     if (!name.trim() || !email.trim()) {
@@ -75,11 +75,16 @@ export function PublicView() {
       setSelectedSlot(null);
       return;
     }
-    addBooking(selectedSlot.id, name.trim(), email.trim(), note.trim());
-    setSlotStatus(selectedSlot.id, 'booked');
-    setConfirmedBooking({ slot: selectedSlot, name: name.trim(), email: email.trim() });
-    setPhase('confirmed');
-    notify('Your slot is booked!', 'success');
+    try {
+      await addBooking(selectedSlot.id, name.trim(), email.trim(), note.trim());
+      setConfirmedBooking({ slot: selectedSlot, name: name.trim(), email: email.trim() });
+      setPhase('confirmed');
+      notify('Your slot is booked!', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Unable to book that slot.', 'error');
+      setPhase('browse');
+      setSelectedSlot(null);
+    }
   }
 
   function resetToBrowse() {

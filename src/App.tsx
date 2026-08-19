@@ -9,6 +9,7 @@ import { BookingsView } from '@/components/BookingsView';
 import { EmployeesView } from '@/components/EmployeesView';
 import { useSlots, useBookings } from '@/lib/store';
 import type { AuthUser } from '@/lib/auth';
+import { clearToken } from '@/lib/api';
 import { CalendarCheck, CalendarClock, CheckCircle2, TrendingUp } from 'lucide-react';
 
 const SESSION_KEY = 'appraisal:session';
@@ -40,6 +41,7 @@ function App() {
 
   function handleLogout() {
     sessionStorage.removeItem(SESSION_KEY);
+    clearToken();
     setUser(null);
   }
 
@@ -114,7 +116,7 @@ function App() {
 
           <footer className="px-6 lg:px-10 py-5 border-t border-ink-100">
             <p className="text-xs text-ink-400">
-              Appraisal Booking System — data stored locally on this device.
+              Appraisal Booking System — data securely stored in the database.
             </p>
           </footer>
         </div>

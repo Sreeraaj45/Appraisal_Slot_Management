@@ -1,16 +1,7 @@
-import { useState } from 'react';
-import { UserPlus, Trash2, Users, Mail, ShieldCheck, UserCheck } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { UserPlus, Trash2, Users, Mail, UserCheck } from 'lucide-react';
 import { useToast } from '@/components/Toast';
-
-const EMPLOYEES_KEY = 'appraisal:employees';
-
-function readEmployees(): string[] {
-  try { return JSON.parse(localStorage.getItem(EMPLOYEES_KEY) ?? '[]'); }
-  catch { return []; }
-}
-function writeEmployees(list: string[]) {
-  localStorage.setItem(EMPLOYEES_KEY, JSON.stringify(list));
-}
+import { api } from '@/lib/api';
 
 function Avatar({ email }: { email: string }) {
   return (
@@ -22,15 +13,15 @@ function Avatar({ email }: { email: string }) {
 
 export function EmployeesView() {
   const { notify } = useToast();
-  const [employees, setEmployees] = useState<string[]>(readEmployees);
+  const [employees, setEmployees] = useState<string[]>([]);
   const [input, setInput]         = useState('');
   const [error, setError]         = useState('');
 
-  const adminEmail = import.meta.env.VITE_ADMIN_EMAIL?.trim().toLowerCase() ?? '';
-  const envEmails  = (import.meta.env.VITE_ALLOWED_EMAILS ?? '')
-    .split(',').map((e: string) => e.trim().toLowerCase()).filter(Boolean);
+  const allEmployees = employees;
 
-  const allEmployees = [...new Set([...envEmails, ...employees])];
+  useEffect(() => {
+    api.getEmployees().then(setEmployees).catch((error) => notify(error.message, 'error'));
+  }, [notify]);
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -38,24 +29,19 @@ export function EmployeesView() {
     const email = input.trim().toLowerCase();
     if (!email)                                          { setError('Enter an email address.'); return; }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))      { setError('Enter a valid email address.'); return; }
-    if (email === adminEmail)                            { setError('That is the admin email.'); return; }
     if (allEmployees.includes(email))                    { setError('This email is already in the list.'); return; }
-    const updated = [...employees, email];
-    setEmployees(updated);
-    writeEmployees(updated);
-    setInput('');
-    notify(`${email} added successfully.`, 'success');
+    api.addEmployee(email).then(() => {
+      setEmployees((current) => [...current, email].sort());
+      setInput('');
+      notify(`${email} added successfully.`, 'success');
+    }).catch((error) => setError(error.message));
   }
 
   function handleRemove(email: string) {
-    if (envEmails.includes(email)) {
-      notify('This email is defined in .env — remove it there to revoke access.', 'info');
-      return;
-    }
-    const updated = employees.filter((e) => e !== email);
-    setEmployees(updated);
-    writeEmployees(updated);
-    notify(`${email} removed.`, 'info');
+    api.removeEmployee(email).then(() => {
+      setEmployees((current) => current.filter((item) => item !== email));
+      notify(`${email} removed.`, 'info');
+    }).catch((error) => notify(error.message, 'error'));
   }
 
   return (
@@ -114,7 +100,6 @@ export function EmployeesView() {
         {allEmployees.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {allEmployees.map((email) => {
-              const fromEnv = envEmails.includes(email);
               return (
                 <div
                   key={email}
@@ -124,15 +109,9 @@ export function EmployeesView() {
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-ink-900 truncate">{email}</p>
                     <div className="flex items-center gap-1.5 mt-1">
-                      {fromEnv ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-brand-600 bg-brand-50 px-2 py-0.5 rounded-full font-medium">
-                          <ShieldCheck className="w-3 h-3" /> .env
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-accent-700 bg-accent-50 px-2 py-0.5 rounded-full font-medium">
-                          <UserCheck className="w-3 h-3" /> Added manually
-                        </span>
-                      )}
+                      <span className="inline-flex items-center gap-1 text-xs text-accent-700 bg-accent-50 px-2 py-0.5 rounded-full font-medium">
+                        <UserCheck className="w-3 h-3" /> Database access
+                      </span>
                     </div>
                   </div>
                   <button

@@ -1,92 +1,86 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type { Slot, Booking } from './types';
 
-const SLOTS_KEY = 'slotkeeper:slots';
-const BOOKINGS_KEY = 'slotkeeper:bookings';
+import { api } from './api';
 
-function read<T>(key: string, fallback: T): T {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
+let slots: Slot[] = [];
+let bookings: Booking[] = [];
+let loaded = false;
+let loading: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+function notify() { listeners.forEach((listener) => listener()); }
+
+function load() {
+  if (loading) return loading;
+  loading = Promise.all([api.getSlots(), api.getBookings()]).then(([nextSlots, nextBookings]) => {
+    slots = nextSlots;
+    bookings = nextBookings;
+    loaded = true;
+    notify();
+  }).finally(() => { loading = null; });
+  return loading;
 }
 
-function write<T>(key: string, value: T) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
-
-function uid() {
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
 }
 
 export function useSlots() {
-  const [slots, setSlots] = useState<Slot[]>(() => read<Slot[]>(SLOTS_KEY, []));
+  const currentSlots = useSyncExternalStore(subscribe, () => slots, () => []);
+  useEffect(() => { if (!loaded) void load(); }, []);
 
-  useEffect(() => {
-    write(SLOTS_KEY, slots);
-  }, [slots]);
-
-  const addSlot = useCallback((date: string, startTime: string, endTime: string) => {
-    const slot: Slot = {
-      id: uid(),
-      date,
-      startTime,
-      endTime,
-      status: 'open',
-      createdAt: Date.now(),
-    };
-    setSlots((prev) => [...prev, slot]);
+  const addSlot = useCallback(async (date: string, startTime: string, endTime: string) => {
+    const slot = await api.addSlot(date, startTime, endTime);
+    slots = [...slots, slot];
+    notify();
     return slot;
   }, []);
 
-  const removeSlot = useCallback((id: string) => {
-    setSlots((prev) => prev.filter((s) => s.id !== id));
+  const removeSlot = useCallback(async (id: string) => {
+    await api.removeSlot(id);
+    slots = slots.filter((slot) => slot.id !== id);
+    notify();
   }, []);
 
-  const setSlotStatus = useCallback((id: string, status: Slot['status']) => {
-    setSlots((prev) => prev.map((s) => (s.id === id ? { ...s, status } : s)));
+  const setSlotStatus = useCallback(async (id: string, status: Slot['status']) => {
+    await api.setSlotStatus(id, status);
+    slots = slots.map((slot) => (slot.id === id ? { ...slot, status } : slot));
+    notify();
   }, []);
 
-  return { slots, addSlot, removeSlot, setSlotStatus };
+  return { slots: currentSlots, addSlot, removeSlot, setSlotStatus };
 }
 
 export function useBookings() {
-  const [bookings, setBookings] = useState<Booking[]>(() =>
-    read<Booking[]>(BOOKINGS_KEY, [])
-  );
-
-  useEffect(() => {
-    write(BOOKINGS_KEY, bookings);
-  }, [bookings]);
+  const currentBookings = useSyncExternalStore(subscribe, () => bookings, () => []);
+  useEffect(() => { if (!loaded) void load(); }, []);
 
   const addBooking = useCallback(
-    (slotId: string, name: string, email: string, note: string) => {
-      const booking: Booking = {
-        id: uid(),
-        slotId,
-        name,
-        email,
-        note,
-        createdAt: Date.now(),
-        completed: false,
-      };
-      setBookings((prev) => [...prev, booking]);
+    async (slotId: string, name: string, email: string, note: string) => {
+      const booking = await api.addBooking(slotId, name, email, note);
+      bookings = [...bookings, booking];
+      slots = slots.map((slot) => (slot.id === slotId ? { ...slot, status: 'booked' } : slot));
+      notify();
       return booking;
     },
     []
   );
 
-  const cancelBooking = useCallback((id: string) => {
-    setBookings((prev) => prev.filter((b) => b.id !== id));
+  const cancelBooking = useCallback(async (id: string) => {
+    const booking = bookings.find((item) => item.id === id);
+    await api.cancelBooking(id);
+    bookings = bookings.filter((item) => item.id !== id);
+    if (booking) slots = slots.map((slot) => slot.id === booking.slotId ? { ...slot, status: 'open' } : slot);
+    notify();
   }, []);
 
-  const toggleCompleted = useCallback((id: string) => {
-    setBookings((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, completed: !b.completed } : b))
-    );
+  const toggleCompleted = useCallback(async (id: string) => {
+    await api.toggleCompleted(id);
+    bookings = bookings.map((booking) => booking.id === id ? { ...booking, completed: !booking.completed } : booking);
+    notify();
   }, []);
 
-  return { bookings, addBooking, cancelBooking, toggleCompleted };
+  return { bookings: currentBookings, addBooking, cancelBooking, toggleCompleted };
 }
