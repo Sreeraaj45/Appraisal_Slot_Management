@@ -11,7 +11,10 @@
 
   body {
     font-family: 'Inter', system-ui, sans-serif;
-    background-color: #f0f2f5;
+    background-color: #eef1f6;
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(31, 37, 48, 0.05) 1px, transparent 0);
+    background-size: 22px 22px;
     color: #1f2530;
     letter-spacing: -0.011em;
   }
@@ -60,12 +63,16 @@
     @apply inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium;
   }
 
+  .checkbox-brand {
+    @apply w-4 h-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500;
+  }
+
   /* Sidebar */
   .bg-sidebar {
     background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
   }
   .bg-page {
-    @apply bg-[#f0f2f5];
+    background-color: transparent;
   }
   .border-sidebar-border {
     border-color: rgba(255,255,255,0.08);

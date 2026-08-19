@@ -1,5 +1,5 @@
 import type { AuthUser } from './auth';
-import type { Booking, Slot } from './types';
+import type { Booking, Employee, Slot } from './types';
 
 const TOKEN_KEY = 'appraisal:token';
 
@@ -20,10 +20,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-export async function login(email: string) {
+export async function login(name: string) {
   const result = await request<{ user: AuthUser; token: string }>('auth', {
     method: 'POST',
-    body: JSON.stringify({ email }),
+    body: JSON.stringify({ name }),
   });
   sessionStorage.setItem(TOKEN_KEY, result.token);
   return result.user;
@@ -35,14 +35,21 @@ export function clearToken() {
 
 export const api = {
   getSlots: () => request<Slot[]>('slots'),
-  addSlot: (date: string, startTime: string, endTime: string) => request<Slot>('slots', { method: 'POST', body: JSON.stringify({ date, startTime, endTime }) }),
+  addSlot: (date: string, startTime: string, endTime: string) =>
+    request<Slot>('slots', { method: 'POST', body: JSON.stringify({ date, startTime, endTime }) }),
   removeSlot: (id: string) => request<void>(`slots?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  setSlotStatus: (id: string, status: Slot['status']) => request<void>(`slots?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+  setSlotStatus: (id: string, status: Slot['status']) =>
+    request<void>(`slots?id=${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
   getBookings: () => request<Booking[]>('bookings'),
-  addBooking: (slotId: string, name: string, email: string, note: string) => request<Booking>('bookings', { method: 'POST', body: JSON.stringify({ slotId, name, email, note }) }),
-  cancelBooking: (id: string) => request<void>(`bookings?id=${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  addBooking: (slotId: string, note: string) =>
+    request<Booking>('bookings', { method: 'POST', body: JSON.stringify({ slotId, note }) }),
+  cancelBooking: (id: string, cancelReason = '') =>
+    request<Booking>(`bookings?id=${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ cancel: true, cancelReason }),
+    }),
   toggleCompleted: (id: string) => request<void>(`bookings?id=${encodeURIComponent(id)}`, { method: 'PATCH' }),
-  getEmployees: () => request<string[]>('employees'),
-  addEmployee: (email: string) => request<{ email: string }>('employees', { method: 'POST', body: JSON.stringify({ email }) }),
-  removeEmployee: (email: string) => request<void>(`employees?email=${encodeURIComponent(email)}`, { method: 'DELETE' }),
+  getEmployees: () => request<Employee[]>('employees'),
+  addEmployee: (name: string) => request<Employee>('employees', { method: 'POST', body: JSON.stringify({ name }) }),
+  removeEmployee: (name: string) => request<void>(`employees?name=${encodeURIComponent(name)}`, { method: 'DELETE' }),
 };

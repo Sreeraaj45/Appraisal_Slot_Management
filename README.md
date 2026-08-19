@@ -1,14 +1,23 @@
-# Appraisal_Booking
+# Appraisal Slot Management
 
-[![Open in Bolt](https://bolt.new/static/open-in-bolt.svg)](https://bolt.new/~/sb1-y68swfsi)
+Vite React frontend with a Node + MongoDB server. `npm run build` writes static files to `dist`. `npm start` serves those files and the `/api` routes from `server/`.
 
-## Deploy on Vercel
+## Local setup
 
-The Vite frontend is built to `dist` and served by Vercel. The MongoDB API function in `api/[[...route]].ts` runs alongside it under `/api/*`.
+1. Copy `.env.example` to `.env` and set `MONGODB_URI`, `MONGODB_DB`, and `SESSION_SECRET`.
+2. Install dependencies: `npm install`
+3. Seed the admin account: `npm run seed`
+4. Start the API and Vite together: `npm run dev`
 
-1. Create a MongoDB Atlas database and obtain its connection string.
-2. In MongoDB, create the `users` collection and insert the initial admin document, for example: `{ "email": "admin@company.com", "role": "admin" }`. Add employee documents with `{ "email": "employee@company.com", "role": "employee" }`, or add them from the admin screen after signing in.
-3. In Vercel, add these Environment Variables for Production, Preview, and Development: `MONGODB_URI`, `MONGODB_DB`, and `SESSION_SECRET`.
-4. Deploy the repository. Vercel runs `npm run build` and serves the generated frontend with the API function.
+Sign in with **Gopalakrishna Adusumilli** to open the admin panel. Add other people by **name** on the Employees screen. They sign in with that same name.
 
-Authorization records are stored in MongoDB, not environment variables. Do not use `VITE_` prefixes for the remaining settings: they are server-only credentials and must not be bundled into the browser. Copy `.env.example` only for local reference; the actual values belong in Vercel Environment Variables.
+## Production
+
+```bash
+npm run build
+npm start
+```
+
+The server listens on `PORT` (default `8787`) and serves `dist` plus `/api`.
+
+This is a Node server, not a Vercel serverless app. Host it on a Node platform (or Vercel’s long-running Node hosting if you use that), with the same environment variables. Do not prefix MongoDB or session values with `VITE_`.

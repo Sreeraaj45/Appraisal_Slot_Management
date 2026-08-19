@@ -9,6 +9,12 @@ export function today(): string {
   return toDateInput(new Date());
 }
 
+export function yesterday(): string {
+  const d = new Date();
+  d.setDate(d.getDate() - 1);
+  return toDateInput(d);
+}
+
 export function tomorrow(): string {
   const d = new Date();
   d.setDate(d.getDate() + 1);

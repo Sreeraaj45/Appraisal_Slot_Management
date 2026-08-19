@@ -15,11 +15,27 @@ function load() {
   if (loading) return loading;
   loading = Promise.all([api.getSlots(), api.getBookings()]).then(([nextSlots, nextBookings]) => {
     slots = nextSlots;
-    bookings = nextBookings;
+    bookings = nextBookings.map((booking) => ({
+      ...booking,
+      cancelled: Boolean(booking.cancelled),
+      cancelReason: booking.cancelReason ?? '',
+      cancelledAt: booking.cancelledAt ?? null,
+    }));
     loaded = true;
     notify();
+  }).catch((error) => {
+    loaded = false;
+    throw error;
   }).finally(() => { loading = null; });
   return loading;
+}
+
+export function resetStore() {
+  slots = [];
+  bookings = [];
+  loaded = false;
+  loading = null;
+  notify();
 }
 
 function subscribe(listener: () => void) {
@@ -58,9 +74,9 @@ export function useBookings() {
   useEffect(() => { if (!loaded) void load(); }, []);
 
   const addBooking = useCallback(
-    async (slotId: string, name: string, email: string, note: string) => {
-      const booking = await api.addBooking(slotId, name, email, note);
-      bookings = [...bookings, booking];
+    async (slotId: string, note: string) => {
+      const booking = await api.addBooking(slotId, note);
+      bookings = [...bookings, { ...booking, cancelled: booking.cancelled ?? false, cancelReason: booking.cancelReason ?? '', cancelledAt: booking.cancelledAt ?? null }];
       slots = slots.map((slot) => (slot.id === slotId ? { ...slot, status: 'booked' } : slot));
       notify();
       return booking;
@@ -68,11 +84,11 @@ export function useBookings() {
     []
   );
 
-  const cancelBooking = useCallback(async (id: string) => {
-    const booking = bookings.find((item) => item.id === id);
-    await api.cancelBooking(id);
-    bookings = bookings.filter((item) => item.id !== id);
-    if (booking) slots = slots.map((slot) => slot.id === booking.slotId ? { ...slot, status: 'open' } : slot);
+  const cancelBooking = useCallback(async (id: string, reason = '') => {
+    const current = bookings.find((item) => item.id === id);
+    const updated = await api.cancelBooking(id, reason);
+    bookings = bookings.map((item) => (item.id === id ? { ...item, ...updated, cancelled: true } : item));
+    if (current) slots = slots.map((slot) => slot.id === current.slotId ? { ...slot, status: 'open' } : slot);
     notify();
   }, []);
 

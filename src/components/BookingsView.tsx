@@ -1,229 +1,231 @@
 import { useMemo, useState } from 'react';
-import {
-  Search, Clock, CalendarDays, CheckCircle2, XCircle,
-  Mail, MessageSquare, LayoutDashboard, RotateCcw, Filter,
-} from 'lucide-react';
+import { CheckCircle2, XCircle, LayoutDashboard, CalendarDays } from 'lucide-react';
 import { useSlots, useBookings } from '@/lib/store';
 import { useToast } from '@/components/Toast';
 import { today, prettyDate, prettyTime } from '@/lib/date';
-import type { Booking, Slot } from '@/lib/types';
+import { initials } from '@/lib/people';
+import type { Booking } from '@/lib/types';
+import {
+  ColumnToggle,
+  TableHead,
+  TableRow,
+  TableSearch,
+  TableShell,
+  Td,
+  Th,
+  useVisibleColumns,
+} from '@/components/DataTable';
 
-type FilterType = 'all' | 'upcoming' | 'past';
+type FilterState = 'all' | 'upcoming' | 'past' | 'cancelled';
+type ColumnKey = 'employee' | 'date' | 'time' | 'note' | 'status' | 'cancelReason';
 
-interface Row { booking: Booking; slot: Slot | undefined; }
-
-function Initials({ name }: { name: string }) {
-  const parts = name.trim().split(' ');
-  const letters = parts.length >= 2
-    ? parts[0][0] + parts[parts.length - 1][0]
-    : name.slice(0, 2);
-  return (
-    <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center text-white text-sm font-bold shrink-0 shadow-sm">
-      {letters.toUpperCase()}
-    </div>
-  );
-}
+const ALL_COLUMNS: { key: ColumnKey; label: string }[] = [
+  { key: 'employee', label: 'Employee' },
+  { key: 'date', label: 'Date' },
+  { key: 'time', label: 'Time' },
+  { key: 'note', label: 'Note' },
+  { key: 'status', label: 'Status' },
+  { key: 'cancelReason', label: 'Cancel reason' },
+];
 
 export function BookingsView() {
-  const { slots, setSlotStatus } = useSlots();
+  const { slots } = useSlots();
   const { bookings, cancelBooking, toggleCompleted } = useBookings();
   const { notify } = useToast();
-
-  const [filter, setFilter] = useState<FilterType>('all');
-  const [query, setQuery]   = useState('');
+  const [statusFilter, setStatusFilter] = useState<FilterState>('all');
+  const [searchQuery, setSearchQuery] = useState('');
+  const columns = useVisibleColumns(ALL_COLUMNS);
 
   const counts = useMemo(() => {
-    const upcoming = bookings.filter((b) => {
-      const s = slots.find((sl) => sl.id === b.slotId);
-      return s && s.date >= today();
+    const cancelled = bookings.filter((booking) => booking.cancelled).length;
+    const upcoming = bookings.filter((booking) => {
+      if (booking.cancelled) return false;
+      const slot = slots.find((item) => item.id === booking.slotId);
+      return slot && slot.date >= today();
     }).length;
-    return { all: bookings.length, upcoming, past: bookings.length - upcoming };
+    const active = bookings.filter((booking) => !booking.cancelled);
+    return { all: bookings.length, upcoming, past: active.length - upcoming, cancelled };
   }, [bookings, slots]);
 
-  const rows: Row[] = useMemo(() => {
-    const result = bookings.map((b) => ({ booking: b, slot: slots.find((s) => s.id === b.slotId) }));
-    return result
-      .filter((r) => {
-        const d = r.slot?.date ?? '';
-        if (filter === 'upcoming' && d < today()) return false;
-        if (filter === 'past'     && d >= today()) return false;
-        if (query.trim()) {
-          const q = query.toLowerCase();
-          return r.booking.name.toLowerCase().includes(q) ||
-                 r.booking.email.toLowerCase().includes(q) ||
-                 r.booking.note.toLowerCase().includes(q);
-        }
-        return true;
+  const rows = useMemo(() => {
+    return bookings
+      .map((booking) => ({ booking, slot: slots.find((item) => item.id === booking.slotId) }))
+      .filter(({ booking, slot }) => {
+        const date = slot?.date ?? '';
+        if (statusFilter === 'cancelled') return booking.cancelled;
+        if (statusFilter === 'upcoming' && (booking.cancelled || date < today())) return false;
+        if (statusFilter === 'past' && (booking.cancelled || date >= today())) return false;
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.toLowerCase();
+        return booking.name.toLowerCase().includes(q) ||
+          booking.note.toLowerCase().includes(q) ||
+          booking.cancelReason.toLowerCase().includes(q);
       })
       .sort((a, b) => {
-        const ad = a.slot?.date ?? '', bd = b.slot?.date ?? '';
+        const ad = a.slot?.date ?? '';
+        const bd = b.slot?.date ?? '';
         return ad !== bd ? ad.localeCompare(bd) : (a.slot?.startTime ?? '').localeCompare(b.slot?.startTime ?? '');
       });
-  }, [bookings, slots, filter, query]);
+  }, [bookings, slots, statusFilter, searchQuery]);
 
-  function handleCancel(booking: Booking, slot: Slot | undefined) {
-    cancelBooking(booking.id);
-    if (slot?.status === 'booked') setSlotStatus(slot.id, 'open');
-    notify(`Cancelled booking for ${booking.name}. Slot reopened.`, 'info');
+  async function handleCancel(booking: Booking) {
+    try {
+      await cancelBooking(booking.id, 'Cancelled by admin');
+      notify(`Cancelled booking for ${booking.name}. Slot reopened.`, 'info');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Unable to cancel that booking.', 'error');
+    }
   }
 
-  function handleToggle(booking: Booking) {
-    toggleCompleted(booking.id);
-    notify(booking.completed ? 'Marked as pending.' : 'Marked as completed.', 'success');
+  async function handleToggle(booking: Booking) {
+    try {
+      await toggleCompleted(booking.id);
+      notify(booking.completed ? 'Marked as pending.' : 'Marked as completed.', 'success');
+    } catch (error) {
+      notify(error instanceof Error ? error.message : 'Unable to update that booking.', 'error');
+    }
   }
 
-  const filterTabs: { id: FilterType; label: string }[] = [
-    { id: 'all',      label: 'All'      },
-    { id: 'upcoming', label: 'Upcoming' },
-    { id: 'past',     label: 'Past'     },
+  const statCards = [
+    { key: 'all' as FilterState, label: 'Total Bookings', value: counts.all, icon: LayoutDashboard, color: 'text-brand-600', bg: 'bg-brand-50', border: 'border-brand-200', activeBorder: 'border-brand-600' },
+    { key: 'upcoming' as FilterState, label: 'Upcoming', value: counts.upcoming, icon: CalendarDays, color: 'text-emerald-600', bg: 'bg-emerald-50', border: 'border-emerald-200', activeBorder: 'border-emerald-500' },
+    { key: 'cancelled' as FilterState, label: 'Cancelled', value: counts.cancelled, icon: XCircle, color: 'text-red-500', bg: 'bg-red-50', border: 'border-red-200', activeBorder: 'border-red-500' },
   ];
 
   return (
     <div className="animate-fade-in space-y-6">
-      {/* Controls bar */}
-      <div className="bg-white rounded-2xl border border-ink-100 shadow-card p-4 flex flex-col sm:flex-row sm:items-center gap-3">
-        <div className="flex items-center gap-1 bg-ink-50 rounded-xl p-1">
-          <Filter className="w-3.5 h-3.5 text-ink-400 ml-2 shrink-0" />
-          {filterTabs.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setFilter(f.id)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-150 ${
-                filter === f.id
-                  ? 'bg-white text-ink-900 shadow-sm'
-                  : 'text-ink-500 hover:text-ink-700'
-              }`}
-            >
-              {f.label}
-              <span className={`text-xs px-1.5 py-0.5 rounded-md font-semibold ${
-                filter === f.id ? 'bg-brand-100 text-brand-700' : 'bg-ink-200 text-ink-500'
-              }`}>
-                {counts[f.id]}
-              </span>
-            </button>
-          ))}
-        </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {statCards.map(({ key, label, value, icon: Icon, color, bg, border, activeBorder }) => (
+          <button
+            key={key}
+            onClick={() => setStatusFilter((prev) => prev === key ? 'all' : key)}
+            className={`text-left rounded-xl border-2 p-5 transition-all ${bg} ${statusFilter === key ? `${activeBorder} shadow-md` : `${border} hover:shadow-sm`}`}
+          >
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-ink-500">{label}</p>
+                <p className={`text-3xl font-bold mt-1 ${color}`}>{value}</p>
+              </div>
+              <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${color} bg-white/60`}>
+                <Icon size={24} />
+              </div>
+            </div>
+          </button>
+        ))}
+      </div>
 
-        <div className="relative flex-1 sm:max-w-sm sm:ml-auto">
-          <Search className="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-          <input
-            type="text" value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search name, email or note…"
-            className="input pl-10"
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <h2 className="text-xl font-bold text-ink-900 flex items-center gap-2">
+          Bookings
+          <span className="text-sm font-medium text-ink-500">
+            ({rows.length} {rows.length === 1 ? 'booking' : 'bookings'}
+            {statusFilter !== 'all' && ` · filtered by ${statusFilter}`})
+          </span>
+        </h2>
+        <div className="flex items-center gap-3">
+          <TableSearch value={searchQuery} onChange={setSearchQuery} placeholder="Search bookings..." />
+          <ColumnToggle
+            columns={ALL_COLUMNS}
+            visible={columns.visible}
+            onToggle={columns.toggle}
+            onShowAll={columns.showAll}
+            onHideAll={columns.hideAll}
           />
         </div>
       </div>
 
-      {/* Booking rows */}
-      {rows.length > 0 ? (
-        <div className="space-y-3">
-          {rows.map(({ booking, slot }) => {
-            const isUpcoming = slot ? slot.date >= today() : false;
-            return (
-              <div
-                key={booking.id}
-                className={`bg-white rounded-2xl border shadow-card overflow-hidden transition-all duration-200 hover:shadow-card-hover ${
-                  booking.completed ? 'border-ink-100 opacity-75' : isUpcoming ? 'border-brand-100' : 'border-ink-100'
-                }`}
-              >
-                {/* Top accent line for upcoming */}
-                {isUpcoming && !booking.completed && (
-                  <div className="h-0.5 bg-gradient-to-r from-brand-400 to-brand-600" />
-                )}
-
-                <div className="p-5 flex flex-col sm:flex-row sm:items-center gap-4">
-                  {/* Avatar + name */}
-                  <div className="flex items-center gap-3 sm:w-52 shrink-0">
-                    <Initials name={booking.name} />
-                    <div className="min-w-0">
-                      <p className="text-sm font-semibold text-ink-900 truncate">{booking.name}</p>
-                      <div className="flex items-center gap-1 text-xs text-ink-500 mt-0.5">
-                        <Mail className="w-3 h-3 shrink-0" />
-                        <span className="truncate">{booking.email}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Date / time */}
-                  <div className={`flex items-center gap-2.5 px-3 py-2 rounded-xl sm:w-44 shrink-0 ${
-                    booking.completed ? 'bg-ink-50' : isUpcoming ? 'bg-brand-50' : 'bg-ink-50'
-                  }`}>
-                    <CalendarDays className={`w-4 h-4 shrink-0 ${isUpcoming && !booking.completed ? 'text-brand-600' : 'text-ink-400'}`} />
-                    <div>
-                      <p className="text-xs font-semibold text-ink-800">
-                        {slot ? prettyDate(slot.date) : 'Slot removed'}
-                      </p>
-                      <p className="text-xs text-ink-500 flex items-center gap-1 mt-0.5">
-                        <Clock className="w-3 h-3" />
-                        {slot ? `${prettyTime(slot.startTime)} — ${prettyTime(slot.endTime)}` : '—'}
-                      </p>
-                    </div>
-                  </div>
-
-                  {/* Note */}
-                  <div className="flex-1 min-w-0">
-                    {booking.note ? (
-                      <div className="flex items-start gap-2 text-xs text-ink-600 bg-ink-50 rounded-lg px-3 py-2">
-                        <MessageSquare className="w-3.5 h-3.5 text-ink-400 mt-0.5 shrink-0" />
-                        <p className="line-clamp-2">{booking.note}</p>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-ink-300 italic">No note provided</p>
-                    )}
-                  </div>
-
-                  {/* Status + actions */}
-                  <div className="flex items-center gap-2 shrink-0">
-                    {booking.completed && (
-                      <span className="badge bg-accent-100 text-accent-700 text-xs">
-                        <CheckCircle2 className="w-3 h-3" /> Done
-                      </span>
-                    )}
-                    <button
-                      onClick={() => handleToggle(booking)}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors ${
-                        booking.completed
-                          ? 'text-ink-500 hover:bg-ink-100'
-                          : 'text-accent-700 bg-accent-50 hover:bg-accent-100'
-                      }`}
-                    >
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      {booking.completed ? 'Undo' : 'Done'}
-                    </button>
-                    <button
-                      onClick={() => handleCancel(booking, slot)}
-                      className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium text-err-600 bg-err-50 hover:bg-err-100 transition-colors"
-                    >
-                      <XCircle className="w-3.5 h-3.5" />
-                      Cancel
-                    </button>
-                  </div>
+      <TableShell
+        empty={rows.length === 0}
+        emptyIcon={<LayoutDashboard size={44} />}
+        emptyTitle={searchQuery || statusFilter !== 'all' ? 'No bookings match your filters' : 'No bookings yet'}
+        emptySubtitle={searchQuery || statusFilter !== 'all' ? 'Try adjusting your search or filter' : 'Bookings will appear here once employees reserve slots'}
+      >
+        <TableHead>
+          <Th className="w-12">#</Th>
+          {columns.col('employee') && <Th>Employee</Th>}
+          {columns.col('date') && <Th>Date</Th>}
+          {columns.col('time') && <Th>Time</Th>}
+          {columns.col('note') && <Th>Note</Th>}
+          {columns.col('status') && <Th>Status</Th>}
+          {columns.col('cancelReason') && <Th>Cancel reason</Th>}
+          <Th align="right">Actions</Th>
+        </TableHead>
+        <tbody className="divide-y divide-ink-100">
+          {rows.map(({ booking, slot }, index) => (
+            <TableRow key={booking.id} dimmed={booking.completed || booking.cancelled}>
+              <Td muted className="font-medium w-12">{index + 1}</Td>
+              {columns.col('employee') && (
+                <Td>
+                  <span className="inline-flex items-center gap-2 font-semibold text-ink-900 min-w-0">
+                    <span className="w-7 h-7 rounded-full bg-brand-600 text-white text-[11px] font-bold flex items-center justify-center shrink-0">
+                      {initials(booking.name)}
+                    </span>
+                    <span className="truncate">{booking.name}</span>
+                  </span>
+                </Td>
+              )}
+              {columns.col('date') && <Td className="whitespace-nowrap">{slot ? prettyDate(slot.date) : 'Slot removed'}</Td>}
+              {columns.col('time') && (
+                <Td className="whitespace-nowrap">{slot ? `${prettyTime(slot.startTime)} — ${prettyTime(slot.endTime)}` : '—'}</Td>
+              )}
+              {columns.col('note') && (
+                <Td className="max-w-xs">
+                  {booking.note || <span className="text-ink-300 italic">—</span>}
+                </Td>
+              )}
+              {columns.col('status') && (
+                <Td>
+                  {booking.cancelled ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-100 text-red-600">
+                      <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                      Cancelled
+                    </span>
+                  ) : booking.completed ? (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                      Completed
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-600">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />
+                      Upcoming
+                    </span>
+                  )}
+                </Td>
+              )}
+              {columns.col('cancelReason') && (
+                <Td className="max-w-xs">
+                  {booking.cancelled ? booking.cancelReason : <span className="text-ink-300 italic">—</span>}
+                </Td>
+              )}
+              <Td>
+                <div className="flex items-center justify-end gap-2">
+                  {!booking.cancelled && (
+                    <>
+                      <button
+                        onClick={() => handleToggle(booking)}
+                        className="p-2 rounded-lg text-ink-500 hover:text-brand-700 hover:bg-brand-50 transition-colors"
+                        title={booking.completed ? 'Mark pending' : 'Mark done'}
+                      >
+                        <CheckCircle2 size={15} />
+                      </button>
+                      {!booking.completed && (
+                        <button
+                          onClick={() => handleCancel(booking)}
+                          className="p-2 rounded-lg text-ink-500 hover:text-err-600 hover:bg-err-50 transition-colors"
+                          title="Cancel"
+                        >
+                          <XCircle size={15} />
+                        </button>
+                      )}
+                    </>
+                  )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="bg-white rounded-2xl border border-dashed border-ink-200 p-16 flex flex-col items-center text-center">
-          <div className="w-16 h-16 rounded-2xl bg-ink-50 flex items-center justify-center mb-5">
-            <LayoutDashboard className="w-8 h-8 text-ink-400" />
-          </div>
-          <h3 className="text-base font-semibold text-ink-900">
-            {query.trim() ? 'No bookings match your search' : 'No bookings yet'}
-          </h3>
-          <p className="text-ink-500 text-sm mt-2 max-w-sm">
-            {query.trim()
-              ? 'Try a different search term or clear the filter.'
-              : 'Bookings will appear here once employees start reserving slots.'}
-          </p>
-          {query.trim() && (
-            <button onClick={() => setQuery('')} className="btn-secondary mt-5">
-              <RotateCcw className="w-4 h-4" /> Clear search
-            </button>
-          )}
-        </div>
-      )}
+              </Td>
+            </TableRow>
+          ))}
+        </tbody>
+      </TableShell>
     </div>
   );
 }

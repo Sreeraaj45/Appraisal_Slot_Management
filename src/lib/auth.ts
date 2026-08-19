@@ -1,1 +1,1 @@
-export type AuthUser = { email: string; role: 'admin' | 'employee' };
+export type AuthUser = { name: string; role: 'admin' | 'employee' };

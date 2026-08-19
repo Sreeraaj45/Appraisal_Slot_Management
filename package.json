@@ -1,29 +1,35 @@
 {
-  "name": "vite-react-typescript-starter",
+  "name": "appraisal-slot-management",
   "private": true,
-  "version": "0.0.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev:api\" \"vite\"",
+    "dev:api": "tsx watch server/local.ts",
+    "dev:web": "vite",
     "build": "vite build",
+    "start": "tsx server/local.ts",
+    "seed": "tsx server/seed.ts",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.server.json"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.57.4",
-    "@vercel/node": "^5.10.1",
     "lucide-react": "^0.446.0",
     "mongodb": "^7.5.0",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^7.18.2",
+    "tsx": "^4.20.5"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.1",
+    "@types/node": "^26.2.0",
     "@types/react": "^18.3.5",
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.1",
     "autoprefixer": "^10.4.18",
+    "concurrently": "^9.2.1",
     "eslint": "^9.9.1",
     "eslint-plugin-react-hooks": "^5.1.0-rc.0",
     "eslint-plugin-react-refresh": "^0.4.11",

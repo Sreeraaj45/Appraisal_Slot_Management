@@ -1,29 +1,40 @@
 import { useState } from 'react';
-import { Mail, ArrowRight, ShieldCheck } from 'lucide-react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { ArrowRight, UserRound } from 'lucide-react';
 import { login } from '@/lib/api';
 import type { AuthUser } from '@/lib/auth';
-import logo from '@/assets/logo.png';
+import { BrandMark } from '@/components/BrandMark';
+import { homePath } from '@/lib/AuthContext';
 
 interface LoginPageProps {
   onLogin: (user: AuthUser) => void;
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
-  const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const navigate = useNavigate();
+  const location = useLocation();
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!email.trim()) {
-      setError('Please enter your email address.');
+    if (!name.trim()) {
+      setError('Please enter your full name.');
       return;
     }
     setLoading(true);
     try {
-      const user = await login(email);
+      const user = await login(name);
       onLogin(user);
+      const from = typeof location.state === 'object' && location.state && 'from' in location.state
+        ? String((location.state as { from?: string }).from ?? '')
+        : '';
+      const allowed =
+        (user.role === 'admin' && from.startsWith('/admin')) ||
+        (user.role === 'employee' && from === '/book');
+      navigate(allowed ? from : homePath(user), { replace: true });
     } catch (error) {
       setError(error instanceof Error ? error.message : 'Unable to sign in.');
       setLoading(false);
@@ -31,74 +42,90 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-50 via-white to-ink-50 flex items-center justify-center px-4">
-      <div className="w-full max-w-md">
-        {/* Logo / Brand */}
-        <div className="flex flex-col items-center mb-8">
-          <img src={logo} alt="Company logo" className="h-16 w-auto object-contain mb-4" />
-          <h1 className="text-2xl font-semibold text-ink-900 tracking-tight">Appraisal Booking</h1>
-          <p className="text-ink-500 text-sm mt-1">Sign in to manage or book your appraisal slot</p>
+    <div className="min-h-screen bg-page grid lg:grid-cols-2">
+      <aside className="relative hidden lg:flex flex-col justify-between overflow-hidden bg-sidebar p-12 text-white">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(52,121,251,0.35),transparent_42%),radial-gradient(circle_at_bottom_right,rgba(15,23,42,0.4),transparent_50%)]" />
+        <div className="relative">
+          <div className="flex items-center gap-3">
+            <BrandMark />
+            <div>
+              <p className="text-sm font-semibold tracking-wide">Appraisal Booking</p>
+              <p className="text-xs text-white/50">People operations</p>
+            </div>
+          </div>
         </div>
+        <div className="relative max-w-md">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-brand-200 mb-4">Admin and employee access</p>
+          <h1 className="text-4xl font-semibold leading-tight tracking-tight">
+            Schedule appraisals without the calendar chase.
+          </h1>
+          <p className="mt-5 text-sm leading-6 text-white/65">
+            Sign in with your name. Administrators publish open slots; employees reserve a time that works.
+          </p>
+        </div>
+        <p className="relative text-xs text-white/40">Secure name-based access for authorised team members only.</p>
+      </aside>
 
-        {/* Card */}
-        <div className="card p-8 shadow-pop">
-          <div className="flex items-center gap-2 mb-6">
-            <ShieldCheck className="w-5 h-5 text-brand-600" />
-            <h2 className="text-base font-semibold text-ink-900">Secure access</h2>
+      <main className="flex items-center justify-center px-6 py-16">
+        <div className="w-full max-w-md">
+          <div className="flex items-center gap-3 mb-8 lg:hidden">
+            <BrandMark className="w-10 h-10" />
+            <div>
+              <p className="text-base font-semibold text-ink-900">Appraisal Booking</p>
+              <p className="text-xs text-ink-500">Sign in to continue</p>
+            </div>
           </div>
 
-          <form onSubmit={handleSubmit} noValidate>
-            <div className="mb-5">
-              <label className="label" htmlFor="email">
-                Work email address
-              </label>
-              <div className="relative">
-                <Mail className="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="card p-8 shadow-pop">
+            <h2 className="text-2xl font-semibold text-ink-900 tracking-tight">Welcome back</h2>
+            <p className="text-sm text-ink-500 mt-2 mb-8">Enter the name registered for your account.</p>
+
+            <form onSubmit={handleSubmit} noValidate>
+              <label className="label" htmlFor="name">Full name</label>
+              <div className="relative mb-2">
+                <UserRound className="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
+                  id="name"
+                  type="text"
+                  autoComplete="name"
                   autoFocus
-                  value={email}
+                  value={name}
                   onChange={(e) => {
-                    setEmail(e.target.value);
+                    setName(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="you@company.com"
+                  placeholder="Your full name"
                   className={`input pl-10 ${error ? 'border-err-400 focus:border-err-400 focus:ring-err-100' : ''}`}
                 />
               </div>
               {error && (
-                <p className="mt-2 text-xs text-err-600 flex items-center gap-1.5 animate-slide-up">
+                <p className="mb-4 text-xs text-err-600 flex items-center gap-1.5 animate-slide-up">
                   <span className="w-1.5 h-1.5 rounded-full bg-err-500 shrink-0" />
                   {error}
                 </p>
               )}
-            </div>
+              {!error && <div className="h-4 mb-4" />}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="btn-primary w-full justify-center py-3 text-base"
-            >
-              {loading ? (
-                <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-              ) : (
-                <>
-                  Continue
-                  <ArrowRight className="w-4 h-4" />
-                </>
-              )}
-            </button>
-          </form>
+              <button type="submit" disabled={loading} className="btn-primary w-full justify-center py-3 text-base">
+                {loading ? (
+                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                ) : (
+                  <>
+                    Continue
+                    <ArrowRight className="w-4 h-4" />
+                  </>
+                )}
+              </button>
+            </form>
 
-          <p className="text-center text-xs text-ink-400 mt-6">
-            Only authorised employees can access this system.
-            <br />
-            Contact your admin if you need access.
-          </p>
+            <p className="text-center text-xs text-ink-400 mt-6 leading-5">
+              Only authorised names can access this system.
+              <br />
+              Contact your admin if you need access.
+            </p>
+          </div>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
