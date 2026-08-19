@@ -1,6 +1,6 @@
 # Appraisal Slot Management
 
-Vite React frontend with a Node + MongoDB server. `npm run build` writes static files to `dist`. `npm start` serves those files and the `/api` routes from `server/`.
+Vite React frontend with a MongoDB API. Locally, `npm start` serves `dist` and `/api` from Node. On Vercel, the frontend is built to `dist` and `/api/*` is served by serverless functions in `api/`.
 
 ## Local setup
 
@@ -11,13 +11,18 @@ Vite React frontend with a Node + MongoDB server. `npm run build` writes static 
 
 Sign in with **Gopalakrishna Adusumilli** to open the admin panel. Add other people by **name** on the Employees screen. They sign in with that same name.
 
-## Production
+## Production-style local run
 
 ```bash
 npm run build
 npm start
 ```
 
-The server listens on `PORT` (default `8787`) and serves `dist` plus `/api`.
+## Vercel
 
-This is a Node server, not a Vercel serverless app. Host it on a Node platform (or Vercel’s long-running Node hosting if you use that), with the same environment variables. Do not prefix MongoDB or session values with `VITE_`.
+1. In MongoDB Atlas, allow network access from `0.0.0.0/0` (or Vercel IPs).
+2. Import the repo into Vercel (Vite, output `dist`).
+3. Set environment variables for Production: `MONGODB_URI`, `MONGODB_DB`, `SESSION_SECRET`.
+4. Redeploy.
+
+Do not prefix those values with `VITE_`. They must stay server-only.

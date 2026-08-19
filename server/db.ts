@@ -28,7 +28,8 @@ async function lookupSrv(hostname: string): Promise<SrvRecord[]> {
   const name = `_mongodb._tcp.${hostname}`;
   try {
     return await resolveSrv(name);
-  } catch {
+  } catch (error) {
+    if (process.platform !== 'win32') throw error;
     const { stdout } = await execFileAsync('powershell.exe', [
       '-NoProfile',
       '-Command',
