@@ -3,7 +3,7 @@ import { setDefaultResultOrder } from 'node:dns';
 import { resolveSrv, resolveTxt } from 'node:dns/promises';
 import { promisify } from 'node:util';
 import { MongoClient, type Db } from 'mongodb';
-import { ensureAdminUser } from './admin';
+import { ensureAdminUser } from './admin.js';
 
 setDefaultResultOrder('ipv4first');
 

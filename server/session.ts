@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import type { Role, Session } from './types';
+import type { Role, Session } from './types.js';
 
 function secret() {
   return process.env.SESSION_SECRET ?? process.env.MONGODB_URI ?? 'dev-only-secret';

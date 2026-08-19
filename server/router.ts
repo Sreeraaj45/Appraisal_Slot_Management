@@ -1,8 +1,8 @@
 import { ObjectId } from 'mongodb';
-import { getDb } from './db';
-import { displayName, isValidPersonName, nameKey } from './names';
-import { createSession, readSession } from './session';
-import type { ApiRequest, ApiResponse, BookingDoc, Role, SlotDoc, UserDoc } from './types';
+import { getDb } from './db.js';
+import { displayName, isValidPersonName, nameKey } from './names.js';
+import { createSession, readSession } from './session.js';
+import type { ApiRequest, ApiResponse, BookingDoc, Role, SlotDoc, UserDoc } from './types.js';
 
 function json(status: number, body: unknown = null): ApiResponse {
   return { status, body };

@@ -1,8 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { extname, join, normalize } from 'node:path';
-import { loadEnv, root } from './env';
-import { handleApi } from './router';
+import { loadEnv, root } from './env.js';
+import { handleApi } from './router.js';
 
 const dist = join(root, 'dist');
 

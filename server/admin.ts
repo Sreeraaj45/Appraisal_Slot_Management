@@ -1,6 +1,6 @@
 import type { Db } from 'mongodb';
-import { displayName, nameKey } from './names';
-import type { UserDoc } from './types';
+import { displayName, nameKey } from './names.js';
+import type { UserDoc } from './types.js';
 
 export const ADMIN_NAME = 'Gopalakrishna Adusumilli';
 

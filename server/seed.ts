@@ -1,8 +1,8 @@
-import { ADMIN_NAME, ensureAdminUser } from './admin';
-import { getClient, getDb } from './db';
-import { loadEnv } from './env';
-import { displayName, nameKey } from './names';
-import type { UserDoc } from './types';
+import { ADMIN_NAME, ensureAdminUser } from './admin.js';
+import { getClient, getDb } from './db.js';
+import { loadEnv } from './env.js';
+import { displayName, nameKey } from './names.js';
+import type { UserDoc } from './types.js';
 
 const SAMPLE_EMPLOYEES = [
   'Ananya Rao',
