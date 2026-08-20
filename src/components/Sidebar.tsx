@@ -91,7 +91,11 @@ export function Sidebar({ user, onLogout }: { user: AuthUser; onLogout: () => vo
           <div className="flex-1 min-w-0">
             <p className="text-xs font-semibold text-white truncate">{user.name}</p>
             <p className={`text-[11px] font-medium mt-0.5 ${user.role === 'admin' ? 'text-brand-300' : 'text-sidebar-muted'}`}>
-              {user.role === 'admin' ? 'Administrator' : 'Employee'}
+              {user.role === 'admin'
+                ? 'Administrator'
+                : user.employeeId
+                  ? `ID ${user.employeeId}`
+                  : 'Employee'}
             </p>
           </div>
           <button

@@ -94,6 +94,10 @@ export async function getDb(): Promise<Db> {
   ready ??= (async () => {
     const db = (await getClient()).db(dbName());
     await db.collection('users').createIndex({ nameKey: 1 }, { unique: true });
+    await db.collection('users').createIndex(
+      { employeeIdKey: 1 },
+      { unique: true, sparse: true },
+    );
     await db.collection('slots').createIndex({ date: 1, startTime: 1 });
     await db.collection('bookings').createIndex({ slotId: 1 });
     await db.collection('bookings').createIndex({ nameKey: 1 });

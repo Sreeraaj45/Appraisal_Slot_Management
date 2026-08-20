@@ -1,13 +1,13 @@
 import { ADMIN_NAME, ensureAdminUser } from './admin.js';
 import { getClient, getDb } from './db.js';
 import { loadEnv } from './env.js';
-import { displayName, nameKey } from './names.js';
+import { displayEmployeeId, displayName, employeeIdKey, nameKey } from './names.js';
 import type { UserDoc } from './types.js';
 
 const SAMPLE_EMPLOYEES = [
-  'Ananya Rao',
-  'Vikram Sharma',
-  'Meera Iyer',
+  { name: 'Ananya Rao', employeeId: 'EMP001' },
+  { name: 'Vikram Sharma', employeeId: 'EMP002' },
+  { name: 'Meera Iyer', employeeId: 'EMP003' },
 ];
 
 export async function seedDatabase(options: { sampleEmployees?: boolean } = {}) {
@@ -17,14 +17,19 @@ export async function seedDatabase(options: { sampleEmployees?: boolean } = {}) 
   if (options.sampleEmployees) {
     const users = db.collection<UserDoc>('users');
     for (const employee of SAMPLE_EMPLOYEES) {
-      const name = displayName(employee);
+      const name = displayName(employee.name);
+      const employeeId = displayEmployeeId(employee.employeeId);
       await users.updateOne(
         { nameKey: nameKey(name) },
         {
-          $setOnInsert: {
+          $set: {
             name,
             nameKey: nameKey(name),
+            employeeId,
+            employeeIdKey: employeeIdKey(employeeId),
             role: 'employee',
+          },
+          $setOnInsert: {
             createdAt: Date.now(),
           },
         },

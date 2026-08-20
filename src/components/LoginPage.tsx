@@ -11,7 +11,7 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onLogin }: LoginPageProps) {
-  const [name, setName] = useState('');
+  const [identifier, setIdentifier] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -20,13 +20,13 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!name.trim()) {
-      setError('Please enter your full name.');
+    if (!identifier.trim()) {
+      setError('Please enter your full name or employee ID.');
       return;
     }
     setLoading(true);
     try {
-      const user = await login(name);
+      const user = await login(identifier);
       onLogin(user);
       const from = typeof location.state === 'object' && location.state && 'from' in location.state
         ? String((location.state as { from?: string }).from ?? '')
@@ -60,10 +60,10 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             Schedule appraisals without the calendar chase.
           </h1>
           <p className="mt-5 text-sm leading-6 text-white/65">
-            Sign in with your name. Administrators publish open slots; employees reserve a time that works.
+            Sign in with your name or employee ID. Administrators publish open slots; employees reserve a time that works.
           </p>
         </div>
-        <p className="relative text-xs text-white/40">Secure name-based access for authorised team members only.</p>
+        <p className="relative text-xs text-white/40">Secure access for authorised team members only.</p>
       </aside>
 
       <main className="flex items-center justify-center px-6 py-16">
@@ -78,23 +78,23 @@ export function LoginPage({ onLogin }: LoginPageProps) {
 
           <div className="card p-8 shadow-pop">
             <h2 className="text-2xl font-semibold text-ink-900 tracking-tight">Welcome back</h2>
-            <p className="text-sm text-ink-500 mt-2 mb-8">Enter the name registered for your account.</p>
+            <p className="text-sm text-ink-500 mt-2 mb-8">Enter your full name or employee ID.</p>
 
             <form onSubmit={handleSubmit} noValidate>
-              <label className="label" htmlFor="name">Full name</label>
+              <label className="label" htmlFor="identifier">Full name or employee ID</label>
               <div className="relative mb-2">
                 <UserRound className="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
-                  id="name"
+                  id="identifier"
                   type="text"
-                  autoComplete="name"
+                  autoComplete="username"
                   autoFocus
-                  value={name}
+                  value={identifier}
                   onChange={(e) => {
-                    setName(e.target.value);
+                    setIdentifier(e.target.value);
                     if (error) setError('');
                   }}
-                  placeholder="Your full name"
+                  placeholder="Your name or employee ID"
                   className={`input pl-10 ${error ? 'border-err-400 focus:border-err-400 focus:ring-err-100' : ''}`}
                 />
               </div>
@@ -119,7 +119,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
             </form>
 
             <p className="text-center text-xs text-ink-400 mt-6 leading-5">
-              Only authorised names can access this system.
+              Only authorised accounts can access this system.
               <br />
               Contact your admin if you need access.
             </p>

@@ -1,6 +1,13 @@
 import { ObjectId } from 'mongodb';
 import { getDb } from './db.js';
-import { displayName, isValidPersonName, nameKey } from './names.js';
+import {
+  displayEmployeeId,
+  displayName,
+  employeeIdKey,
+  isValidEmployeeId,
+  isValidPersonName,
+  nameKey,
+} from './names.js';
 import { createSession, readSession } from './session.js';
 import type { ApiRequest, ApiResponse, BookingDoc, Role, SlotDoc, UserDoc } from './types.js';
 
@@ -21,6 +28,14 @@ function queryString(query: Record<string, string>, key: string) {
   return String(query[key] ?? '').trim();
 }
 
+function publicUser(user: Pick<UserDoc, 'name' | 'role' | 'employeeId'>) {
+  return {
+    name: user.name,
+    role: user.role,
+    ...(user.employeeId ? { employeeId: user.employeeId } : {}),
+  };
+}
+
 export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
   try {
     const resource = req.resource;
@@ -31,18 +46,28 @@ export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
     }
 
     if (resource === 'auth' && method === 'POST') {
-      const name = displayName(String(req.body.name ?? ''));
-      if (!isValidPersonName(name)) {
-        return json(400, { error: 'Enter your full name to sign in.' });
+      const identifier = displayName(String(req.body.name ?? req.body.employeeId ?? ''));
+      if (!identifier) {
+        return json(400, { error: 'Enter your full name or employee ID to sign in.' });
       }
       const db = await getDb();
-      const user = await db.collection<UserDoc>('users').findOne({ nameKey: nameKey(name) });
+      const users = db.collection<UserDoc>('users');
+      const user =
+        (isValidPersonName(identifier)
+          ? await users.findOne({ nameKey: nameKey(identifier) })
+          : null) ??
+        (isValidEmployeeId(identifier)
+          ? await users.findOne({ employeeIdKey: employeeIdKey(identifier) })
+          : null);
+      if (!user && !isValidPersonName(identifier) && !isValidEmployeeId(identifier)) {
+        return json(400, { error: 'Enter your full name or employee ID to sign in.' });
+      }
       if (!user) {
-        return json(403, { error: 'This name is not authorised. Ask an admin to add you.' });
+        return json(403, { error: 'This name or employee ID is not authorised. Ask an admin to add you.' });
       }
       return json(200, {
-        user: { name: user.name, role: user.role },
-        token: createSession(user.name, user.nameKey, user.role),
+        user: publicUser(user),
+        token: createSession(user.name, user.nameKey, user.role, user.employeeId ?? ''),
       });
     }
 
@@ -50,7 +75,13 @@ export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
     if (!session) return json(401, { error: 'Please sign in again.' });
 
     if (resource === 'me' && method === 'GET') {
-      return json(200, { user: { name: session.name, role: session.role } });
+      return json(200, {
+        user: publicUser({
+          name: session.name,
+          role: session.role,
+          employeeId: session.employeeId,
+        }),
+      });
     }
 
     if (resource === 'employees') {
@@ -60,21 +91,94 @@ export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
 
       if (method === 'GET') {
         const employees = await users.find({ role: 'employee' }).sort({ name: 1 }).toArray();
-        return json(200, employees.map((employee) => ({ id: employee.nameKey, name: employee.name })));
+        return json(200, employees.map((employee) => ({
+          id: employee.nameKey,
+          name: employee.name,
+          employeeId: employee.employeeId ?? '',
+        })));
       }
 
       if (method === 'POST') {
-        const name = displayName(String(req.body.name ?? ''));
-        if (!isValidPersonName(name)) return json(400, { error: 'Enter a valid employee name.' });
-        const key = nameKey(name);
-        const existing = await users.findOne({ nameKey: key });
-        if (existing?.role === 'admin') return json(409, { error: 'That name belongs to an administrator.' });
-        await users.updateOne(
-          { nameKey: key },
-          { $set: { name, nameKey: key, role: 'employee' as Role }, $setOnInsert: { createdAt: Date.now() } },
-          { upsert: true },
-        );
-        return json(201, { id: key, name });
+        const rawList = Array.isArray(req.body.employees)
+          ? req.body.employees
+          : [{ name: req.body.name, employeeId: req.body.employeeId }];
+
+        type RowResult =
+          | { ok: true; employee: { id: string; name: string; employeeId: string } }
+          | { ok: false; index: number; name: string; employeeId: string; error: string };
+
+        const created: { id: string; name: string; employeeId: string }[] = [];
+        const failures: { index: number; name: string; employeeId: string; error: string }[] = [];
+        const seenNames = new Set<string>();
+        const seenIds = new Set<string>();
+
+        for (let index = 0; index < rawList.length; index += 1) {
+          const row = (rawList[index] ?? {}) as Record<string, unknown>;
+          const name = displayName(String(row.name ?? ''));
+          const employeeId = displayEmployeeId(String(row.employeeId ?? ''));
+          if (!name && !employeeId) continue;
+
+          const fail = (error: string): RowResult => ({ ok: false, index, name, employeeId, error });
+
+          let result: RowResult;
+          if (!isValidPersonName(name)) {
+            result = fail('Enter a valid employee name.');
+          } else if (!isValidEmployeeId(employeeId)) {
+            result = fail('Enter a valid employee ID (letters, numbers, - or _).');
+          } else {
+            const key = nameKey(name);
+            const idKey = employeeIdKey(employeeId);
+            if (seenNames.has(key)) {
+              result = fail('Duplicate name in this list.');
+            } else if (seenIds.has(idKey)) {
+              result = fail('Duplicate employee ID in this list.');
+            } else {
+              const existingByName = await users.findOne({ nameKey: key });
+              if (existingByName?.role === 'admin') {
+                result = fail('That name belongs to an administrator.');
+              } else if (existingByName?.role === 'employee') {
+                result = fail('This person is already in the list.');
+              } else {
+                const existingById = await users.findOne({ employeeIdKey: idKey });
+                if (existingById) {
+                  result = fail('That employee ID is already in use.');
+                } else {
+                  await users.updateOne(
+                    { nameKey: key },
+                    {
+                      $set: {
+                        name,
+                        nameKey: key,
+                        employeeId,
+                        employeeIdKey: idKey,
+                        role: 'employee' as Role,
+                      },
+                      $setOnInsert: { createdAt: Date.now() },
+                    },
+                    { upsert: true },
+                  );
+                  seenNames.add(key);
+                  seenIds.add(idKey);
+                  result = { ok: true, employee: { id: key, name, employeeId } };
+                }
+              }
+            }
+          }
+
+          if (result.ok) created.push(result.employee);
+          else failures.push({ index: result.index, name: result.name, employeeId: result.employeeId, error: result.error });
+        }
+
+        if (!created.length && !failures.length) {
+          return json(400, { error: 'Add at least one employee with a name and ID.' });
+        }
+
+        if (rawList.length === 1 && !Array.isArray(req.body.employees)) {
+          if (failures[0]) return json(409, { error: failures[0].error });
+          return json(201, created[0]);
+        }
+
+        return json(created.length ? 201 : 200, { created, failures });
       }
 
       if (method === 'DELETE') {
@@ -161,6 +265,7 @@ export async function handleApi(req: ApiRequest): Promise<ApiResponse> {
           slotId: slotId.toString(),
           name: session.name,
           nameKey: session.nameKey,
+          ...(session.employeeId ? { employeeId: session.employeeId } : {}),
           note: String(req.body.note ?? '').trim(),
           createdAt: Date.now(),
           completed: false,

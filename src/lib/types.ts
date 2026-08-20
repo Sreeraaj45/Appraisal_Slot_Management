@@ -13,6 +13,7 @@ export interface Booking {
   id: string;
   slotId: string;
   name: string;
+  employeeId?: string;
   note: string;
   createdAt: number;
   completed: boolean;
@@ -24,6 +25,7 @@ export interface Booking {
 export interface Employee {
   id: string;
   name: string;
+  employeeId: string;
 }
 
 export type Role = 'admin' | 'employee';

@@ -20,10 +20,10 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
-export async function login(name: string) {
+export async function login(identifier: string) {
   const result = await request<{ user: AuthUser; token: string }>('auth', {
     method: 'POST',
-    body: JSON.stringify({ name }),
+    body: JSON.stringify({ name: identifier }),
   });
   sessionStorage.setItem(TOKEN_KEY, result.token);
   return result.user;
@@ -50,6 +50,12 @@ export const api = {
     }),
   toggleCompleted: (id: string) => request<void>(`bookings?id=${encodeURIComponent(id)}`, { method: 'PATCH' }),
   getEmployees: () => request<Employee[]>('employees'),
-  addEmployee: (name: string) => request<Employee>('employees', { method: 'POST', body: JSON.stringify({ name }) }),
+  addEmployee: (name: string, employeeId: string) =>
+    request<Employee>('employees', { method: 'POST', body: JSON.stringify({ name, employeeId }) }),
+  addEmployees: (employees: { name: string; employeeId: string }[]) =>
+    request<{
+      created: Employee[];
+      failures: { index: number; name: string; employeeId: string; error: string }[];
+    }>('employees', { method: 'POST', body: JSON.stringify({ employees }) }),
   removeEmployee: (name: string) => request<void>(`employees?name=${encodeURIComponent(name)}`, { method: 'DELETE' }),
 };

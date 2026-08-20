@@ -4,6 +4,7 @@ export type Session = {
   name: string;
   nameKey: string;
   role: Role;
+  employeeId?: string;
   exp: number;
 };
 
@@ -11,6 +12,8 @@ export type UserDoc = {
   name: string;
   nameKey: string;
   role: Role;
+  employeeId?: string;
+  employeeIdKey?: string;
   createdAt: number;
 };
 
@@ -26,6 +29,7 @@ export type BookingDoc = {
   slotId: string;
   name: string;
   nameKey: string;
+  employeeId?: string;
   note: string;
   createdAt: number;
   completed: boolean;

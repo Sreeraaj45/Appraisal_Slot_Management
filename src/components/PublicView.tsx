@@ -15,7 +15,13 @@ import { TableHead, TableRow, TableShell, Td, Th } from '@/components/DataTable'
 
 type Phase = 'browse' | 'form' | 'confirmed';
 
-export function PublicView({ employeeName }: { employeeName: string }) {
+export function PublicView({
+  employeeName,
+  employeeId,
+}: {
+  employeeName: string;
+  employeeId?: string;
+}) {
   const { slots } = useSlots();
   const { bookings, addBooking, cancelBooking } = useBookings();
   const { notify } = useToast();
@@ -129,7 +135,10 @@ export function PublicView({ employeeName }: { employeeName: string }) {
             </div>
             <div className="border-t border-ink-100 pt-3 flex items-center gap-2 text-sm text-ink-600">
               <User className="w-4 h-4 text-ink-400" />
-              {employeeName}
+              <span>
+                {employeeName}
+                {employeeId ? <span className="text-ink-400"> · {employeeId}</span> : null}
+              </span>
             </div>
           </div>
 
@@ -170,7 +179,12 @@ export function PublicView({ employeeName }: { employeeName: string }) {
               <label className="label">Booking as</label>
               <div className="relative">
                 <User className="w-4 h-4 text-ink-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input type="text" value={employeeName} readOnly className="input pl-10 bg-ink-50" />
+                <input
+                  type="text"
+                  value={employeeId ? `${employeeName} (${employeeId})` : employeeName}
+                  readOnly
+                  className="input pl-10 bg-ink-50"
+                />
               </div>
             </div>
 

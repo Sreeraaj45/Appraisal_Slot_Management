@@ -17,7 +17,7 @@ function LoginRoute() {
 function EmployeeHome() {
   const { user } = useAuth();
   if (!user) return null;
-  return <PublicView employeeName={user.name} />;
+  return <PublicView employeeName={user.name} employeeId={user.employeeId} />;
 }
 
 export default function App() {

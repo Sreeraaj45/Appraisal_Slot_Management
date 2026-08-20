@@ -17,10 +17,11 @@ import {
 } from '@/components/DataTable';
 
 type FilterState = 'all' | 'upcoming' | 'past' | 'cancelled';
-type ColumnKey = 'employee' | 'date' | 'time' | 'note' | 'status' | 'cancelReason';
+type ColumnKey = 'employee' | 'employeeId' | 'date' | 'time' | 'note' | 'status' | 'cancelReason';
 
 const ALL_COLUMNS: { key: ColumnKey; label: string }[] = [
   { key: 'employee', label: 'Employee' },
+  { key: 'employeeId', label: 'Employee ID' },
   { key: 'date', label: 'Date' },
   { key: 'time', label: 'Time' },
   { key: 'note', label: 'Note' },
@@ -58,6 +59,7 @@ export function BookingsView() {
         if (!searchQuery.trim()) return true;
         const q = searchQuery.toLowerCase();
         return booking.name.toLowerCase().includes(q) ||
+          (booking.employeeId ?? '').toLowerCase().includes(q) ||
           booking.note.toLowerCase().includes(q) ||
           booking.cancelReason.toLowerCase().includes(q);
       })
@@ -143,6 +145,7 @@ export function BookingsView() {
         <TableHead>
           <Th className="w-12">#</Th>
           {columns.col('employee') && <Th>Employee</Th>}
+          {columns.col('employeeId') && <Th>Employee ID</Th>}
           {columns.col('date') && <Th>Date</Th>}
           {columns.col('time') && <Th>Time</Th>}
           {columns.col('note') && <Th>Note</Th>}
@@ -161,6 +164,13 @@ export function BookingsView() {
                       {initials(booking.name)}
                     </span>
                     <span className="truncate">{booking.name}</span>
+                  </span>
+                </Td>
+              )}
+              {columns.col('employeeId') && (
+                <Td>
+                  <span className="font-mono text-sm font-semibold text-ink-700">
+                    {booking.employeeId || '—'}
                   </span>
                 </Td>
               )}

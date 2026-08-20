@@ -9,11 +9,12 @@ function sign(value: string) {
   return createHmac('sha256', secret()).update(value).digest('base64url');
 }
 
-export function createSession(name: string, nameKey: string, role: Role) {
+export function createSession(name: string, nameKey: string, role: Role, employeeId = '') {
   const payload = Buffer.from(JSON.stringify({
     name,
     nameKey,
     role,
+    ...(employeeId ? { employeeId } : {}),
     exp: Date.now() + 7 * 86400000,
   })).toString('base64url');
   return `${payload}.${sign(payload)}`;
